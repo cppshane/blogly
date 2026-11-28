@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Blogly</title>
+  <link rel="icon" href="favicon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <p class="mark">Blogly</p>
+        <p class="tag">Local publisher</p>
+      </div>
+      <p id="global-state" class="global-state">Idle</p>
+      <nav class="tabs" aria-label="Sections">
+        <button type="button" class="tab active" data-view="write" aria-current="page">Write</button>
+        <button type="button" class="tab" data-view="new">New</button>
+        <button type="button" class="tab" data-view="migrate">Migrate</button>
+        <button type="button" class="tab" data-view="crosspost">Crosspost</button>
+        <button type="button" class="tab" data-view="generate">Generate</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="view-write" class="view">
+        <div class="write-layout">
+          <aside class="sidebar">
+            <div class="sidebar-head">
+              <label for="post-filter">Posts</label>
+              <button type="button" id="refresh-posts" class="text-button">Refresh</button>
+            </div>
+            <input id="post-filter" type="search" placeholder="Filter by title or uri" autocomplete="off" />
+            <p id="list-error" class="banner" hidden></p>
+            <div id="post-list" class="post-list" role="listbox" aria-label="Posts"></div>
+          </aside>
+          <div class="desk">
+            <div class="toolbar">
+              <label class="grow" for="workspace">Workspace</label>
+              <input id="workspace" class="grow" type="text" spellcheck="false" autocomplete="off" />
+              <button type="button" id="listen-toggle" class="primary" disabled>Start listening</button>
+              <button type="button" id="save-file" disabled>Save file</button>
+            </div>
+            <p id="file-path" class="path"></p>
+            <p id="listen-status" class="pill" aria-live="polite">Choose a post and start listening.</p>
+            <p id="write-error" class="banner" hidden></p>
+            <div class="panes">
+              <section class="pane">
+                <div class="pane-head">
+                  <h2>Post file</h2>
+                  <p>Edits go to the HTML file. Listening copies that file into the database.</p>
+                </div>
+                <textarea id="editor" spellcheck="false" readonly aria-label="Post HTML" placeholder="Start listening to edit."></textarea>
+              </section>
+              <section class="pane">
+                <div class="pane-head">
+                  <h2>Database</h2>
+                  <p>What is stored for this post right now.</p>
+                </div>
+                <pre id="database" class="database">(no content in the database yet)</pre>
+              </section>
+            </div>
+            <details class="activity">
+              <summary>Activity</summary>
+              <ol id="activity"></ol>
+            </details>
+            <details class="markup">
+              <summary>HTML the publisher understands</summary>
+              <p>Headings <code>h1</code>–<code>h4</code>, <code>p</code>, <code>strong</code>, lists, images, and links. Inline code is <code>&lt;span class="text-code"&gt;</code>, italics are <code>&lt;span class="text-italic"&gt;</code>, and a fenced block is <code>&lt;pre&gt;&lt;code codelang="cs"&gt;</code>.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-new" class="view form-view" hidden>
+        <h2>New post</h2>
+        <p class="lede">Creates the database row and an empty HTML file, then starts listening so the next edit is published locally.</p>
+        <form id="new-form">
+          <label for="new-title">Title</label>
+          <input id="new-title" name="title" required placeholder="This Is My Post" />
+
+          <label for="new-uri">Uri</label>
+          <input id="new-uri" name="uri" required placeholder="this-is-my-post" spellcheck="false" />
+
+          <label for="new-image">Image uri</label>
+          <input id="new-image" name="image" spellcheck="false" placeholder="Optional" />
+
+          <label for="new-video">Video uri</label>
+          <input id="new-video" name="video" spellcheck="false" placeholder="https://www.youtube.com/embed/…" />
+
+          <label for="new-keywords">Keywords</label>
+          <input id="new-keywords" name="keywords" placeholder="comma-separated" />
+
+          <label for="new-type">Type</label>
+          <input id="new-type" name="type" placeholder="blog or note, default blog" />
+
+          <label for="new-preview">Preview</label>
+          <textarea id="new-preview" name="preview" rows="3"></textarea>
+
+          <label for="new-workspace">Workspace directory</label>
+          <input id="new-workspace" name="workspace" spellcheck="false" autocomplete="off" />
+
+          <label class="check"><input id="new-listen" type="checkbox" checked /> Start listening after creating</label>
+          <label class="check"><input id="new-vscode" type="checkbox" /> Also open the file in VS Code</label>
+
+          <button type="submit" class="primary">Create post</button>
+          <p id="new-result" class="result" role="status"></p>
+        </form>
+      </section>
+
+      <section id="view-migrate" class="view form-view" hidden>
+        <h2>Migrate</h2>
+        <p class="lede">Copies posts that are missing from the destination. It uses the same posts database as the CLI. The strings are used for that request and then discarded.</p>
+        <form id="migrate-form" autocomplete="off">
+          <label for="migrate-source">Source connection string</label>
+          <input id="migrate-source" type="password" required spellcheck="false" autocomplete="off" placeholder="mongodb://user:password@host:27017" />
+
+          <label for="migrate-destination">Destination connection string</label>
+          <input id="migrate-destination" type="password" required spellcheck="false" autocomplete="off" placeholder="mongodb://user:password@host:27017" />
+
+          <button type="submit" class="primary">Migrate posts</button>
+          <p id="migrate-result" class="result" role="status"></p>
+        </form>
+      </section>
+
+      <section id="view-crosspost" class="view form-view" hidden>
+        <h2>Crosspost</h2>
+        <p class="lede">Publishes one post to Medium (draft), DEV, or Hashnode using the same Markdown conversion as the CLI. Tokens are used once and are not saved.</p>
+        <form id="crosspost-form" autocomplete="off">
+          <label for="crosspost-platform">Platform</label>
+          <select id="crosspost-platform">
+            <option value="medium">Medium</option>
+            <option value="dev">DEV</option>
+            <option value="hashnode">Hashnode</option>
+          </select>
+
+          <label for="crosspost-subid">Sub id</label>
+          <input id="crosspost-subid" type="number" min="0" required list="post-ids" />
+          <datalist id="post-ids"></datalist>
+
+          <label for="crosspost-workspace">Workspace directory</label>
+          <input id="crosspost-workspace" required spellcheck="false" autocomplete="off" />
+
+          <div class="creds" data-platform="medium">
+            <label for="medium-user">Medium user id</label>
+            <input id="medium-user" spellcheck="false" autocomplete="off" />
+            <label for="medium-token">Medium token</label>
+            <input id="medium-token" type="password" spellcheck="false" autocomplete="off" />
+          </div>
+          <div class="creds" data-platform="dev" hidden>
+            <label for="dev-token">DEV API key</label>
+            <input id="dev-token" type="password" spellcheck="false" autocomplete="off" />
+          </div>
+          <div class="creds" data-platform="hashnode" hidden>
+            <label for="hashnode-publication">Hashnode publication id</label>
+            <input id="hashnode-publication" spellcheck="false" autocomplete="off" />
+            <label for="hashnode-token">Hashnode token</label>
+            <input id="hashnode-token" type="password" spellcheck="false" autocomplete="off" />
+          </div>
+
+          <button type="submit" class="primary">Crosspost</button>
+          <p id="crosspost-result" class="result" role="status"></p>
+        </form>
+      </section>
+
+      <section id="view-generate" class="view form-view" hidden>
+        <h2>Generate</h2>
+        <p class="lede">Writes the routes file and sitemap from the same posts database the CLI reads. The connection string is used for that request and then discarded.</p>
+        <form id="generate-form" autocomplete="off">
+          <label for="generate-connection">Connection string</label>
+          <input id="generate-connection" type="password" required spellcheck="false" autocomplete="off" placeholder="mongodb://user:password@host:27017" />
+
+          <label for="generate-routes">Routes file</label>
+          <input id="generate-routes" required spellcheck="false" autocomplete="off" placeholder="/path/to/routes.txt" />
+
+          <label for="generate-sitemap">Sitemap file</label>
+          <input id="generate-sitemap" required spellcheck="false" autocomplete="off" placeholder="/path/to/sitemap.xml" />
+
+          <button type="submit" class="primary">Generate files</button>
+          <p id="generate-result" class="result" role="status"></p>
+        </form>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
