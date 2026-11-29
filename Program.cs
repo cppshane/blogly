@@ -133,6 +133,33 @@ namespace Blogly
                 // Add all posts that don't currently exist within remote database
                 var postsToAdd = localPosts.Where(l => !remotePosts.Select(r => r.Id).Contains(l.Id));
                 remoteSourceCollection.InsertMany(postsToAdd);
+            } else if (primaryCommand == "migrate-update") {
+                string sourceConnectionString = args[1];
+                string destinationConnectionString = args[2];
+
+                // Get posts from source database
+                Console.WriteLine("Getting posts from source DB...");
+                MongoClient sourceClient = new MongoClient(sourceConnectionString);
+                var sourceDatabase = sourceClient.GetDatabase("shaneduffy_database");
+                var sourceCollection = sourceDatabase.GetCollection<Post>("posts");
+                var sourcePosts = sourceCollection.Find(p => true).ToList<Post>();
+
+                // Insert missing posts and replace existing posts on the destination
+                Console.WriteLine("Sending to dest DB...");
+                MongoClient destinationClient = new MongoClient(destinationConnectionString);
+                var destinationDatabase = destinationClient.GetDatabase("shaneduffy_database");
+                var destinationCollection = destinationDatabase.GetCollection<Post>("posts");
+                var destinationIds = destinationCollection.Find(p => true).Project(p => p.Id).ToList();
+                var postsToInsert = sourcePosts.Where(l => !destinationIds.Contains(l.Id)).ToList();
+                var postsToReplace = sourcePosts.Where(l => destinationIds.Contains(l.Id)).ToList();
+
+                if (postsToInsert.Count > 0) {
+                    destinationCollection.InsertMany(postsToInsert);
+                }
+
+                foreach (var post in postsToReplace) {
+                    destinationCollection.ReplaceOne(existing => existing.Id == post.Id, post);
+                }
             } else if (primaryCommand == "generate") {
                 string connectionString = args[1];
                 string routesPath = args[2];
