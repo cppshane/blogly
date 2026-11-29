@@ -123,16 +123,31 @@ namespace Blogly
                 var localSourceCollection = localDatabase.GetCollection<Post>("posts");
                 var localPosts = localSourceCollection.Find(p => true).ToList<Post>();
 
-                // Add posts to remote database
+                // Insert missing posts and replace posts whose full document differs
                 Console.WriteLine("Sending to dest DB...");
                 MongoClient remoteClient = new MongoClient(remoteConnectionString);
                 var remoteDatabase = remoteClient.GetDatabase("shaneduffy_database");
                 var remoteSourceCollection = remoteDatabase.GetCollection<Post>("posts");
                 var remotePosts = remoteSourceCollection.Find(p => true).ToList<Post>();
 
-                // Add all posts that don't currently exist within remote database
-                var postsToAdd = localPosts.Where(l => !remotePosts.Select(r => r.Id).Contains(l.Id));
-                remoteSourceCollection.InsertMany(postsToAdd);
+                var remoteById = remotePosts
+                    .Where(post => post.Id != null)
+                    .ToDictionary(post => post.Id!);
+                var postsToAdd = new List<Post>();
+                foreach (var sourcePost in localPosts) {
+                    if (sourcePost.Id == null || !remoteById.TryGetValue(sourcePost.Id, out var destinationPost)) {
+                        postsToAdd.Add(sourcePost);
+                        continue;
+                    }
+
+                    if (!SamePost(sourcePost, destinationPost)) {
+                        remoteSourceCollection.ReplaceOne(existing => existing.Id == sourcePost.Id, sourcePost);
+                    }
+                }
+
+                if (postsToAdd.Count > 0) {
+                    remoteSourceCollection.InsertMany(postsToAdd);
+                }
             } else if (primaryCommand == "generate") {
                 string connectionString = args[1];
                 string routesPath = args[2];
@@ -431,7 +446,29 @@ namespace Blogly
                 }
             }
             return result;
-        } 
+        }
+
+        private static bool SamePost(Post left, Post right) {
+            return left.Id == right.Id
+                && left.SubId == right.SubId
+                && left.Uri == right.Uri
+                && left.Title == right.Title
+                && left.Type == right.Type
+                && left.Image == right.Image
+                && left.Video == right.Video
+                && left.Preview == right.Preview
+                && left.Content == right.Content
+                && left.Date == right.Date
+                && SameKeywords(left.Keywords, right.Keywords);
+        }
+
+        private static bool SameKeywords(List<string>? left, List<string>? right) {
+            if (left == null || right == null) {
+                return left == null && right == null;
+            }
+
+            return left.SequenceEqual(right);
+        }
 
         private enum MarkdownType {
             Dev,

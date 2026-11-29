@@ -31,7 +31,7 @@ dotnet run -- new
 ```
 
 ### - migrate connectionString1 connectionString2
-Adds all non-existing posts from one database to another.
+Inserts posts whose Mongo `_id` is missing on the destination, and replaces the full document when an existing `_id` differs. Identical posts are left unchanged. Matches on `_id` only.
 ```
 dotnet run -- migrate "mongodb://shane:password@127.0.0.1:27017/shaneduffy_database?authSource=shaneduffy_database" "mongodb://shane:password@143.198.140.108:27017/shaneduffy_database?authSource=shaneduffy_database"
 ```
